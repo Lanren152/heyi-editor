@@ -1,0 +1,73 @@
+{
+  "version": "3.5.0",
+  "projectId": "zhuan-xiang-te-diao",
+  "projectTitle": "专项部位特调",
+  "brand": { "name": "和一盲人推拿" },
+  "cards": [
+    {
+      "id": "cover-01",
+      "type": "cover",
+      "title": "项目封面",
+      "visible": true,
+      "data": {
+        "projectName": "专项部位特调",
+        "description": "围绕重点部位松解",
+        "durationOptions": [{ "label": "45–50分钟", "featured": false }]
+      },
+      "hiddenLayers": []
+    },
+    {
+      "id": "audience-01",
+      "type": "audience",
+      "title": "适合人群与特点",
+      "visible": true,
+      "data": {
+        "lead": "有一个部位，总觉得不舒服",
+        "main": "把重点放在最在意的地方",
+        "scenarios": ["头颈", "肩背", "腰腹", "四肢"],
+        "features": [
+          { "icon": "relax", "label": "扭挫后不适" },
+          { "icon": "body", "label": "长期劳累紧绷" },
+          { "icon": "adjust", "label": "过度压力疲惫" }
+        ]
+      },
+      "hiddenLayers": []
+    },
+    {
+      "id": "compare-03",
+      "type": "compare",
+      "title": "项目对比",
+      "visible": true,
+      "data": {
+        "currentName": "专项部位特调",
+        "currentIcon": "zhuanxiang",
+        "otherName": "古法松筋推拿",
+        "otherIcon": "songjin",
+        "rows": [
+          { "kind": "duration", "current": "45–50分钟", "other": "60 / 90分钟" },
+          { "kind": "scope", "current": "重点部位", "other": "整体放松" },
+          { "kind": "audience", "current": "某个部位反复紧绷", "other": "想完整放松一次" }
+        ],
+        "footnote": "按当天体感沟通重点"
+      },
+      "hiddenLayers": []
+    },
+    {
+      "id": "close-04",
+      "type": "close",
+      "title": "门店承诺",
+      "visible": true,
+      "data": {
+        "title": "门店承诺",
+        "slogan": "手法好，松得了",
+        "promises": [
+          { "icon": "price", "label": "价格透明", "detail": "项目与价格提前说明" },
+          { "icon": "clean", "label": "环境干净", "detail": "布草与空间保持整洁" }
+        ],
+        "bookingDock": ["提前预约", "到店体验", "给出反馈"]
+      },
+      "hiddenLayers": []
+    }
+  ],
+  "activeCardId": "cover-01"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "reference-v4-painted",
+  "version": "3.5.0",
+  "kind": "painted-raster-panorama-master",
+  "canvas": {
+    "cardWidth": 1920,
+    "cardHeight": 1080,
+    "cardCount": 4
+  },
+  "assets": [
+    "panorama-base-paper-v1.png",
+    "panorama-coffee-masses-v1.png",
+    "panorama-bottom-ribbon-formal-a-v1.png",
+    "panorama-bottom-ribbon-flow-v1.png",
+    "panorama-bottom-ribbon-silk-v1.png",
+    "panorama-bottom-ribbon-gold-v1.png",
+    "panorama-bottom-ribbon-amber-v1.png",
+    "panorama-top-atmosphere-v1.png",
+    "panorama-reference-v4.png"
+  ],
+  "palette": {
+    "coffee": "#533E2E",
+    "cream": "#EBD8C3",
+    "gold": "#C1A58A",
+    "midCoffee": "#6F5540"
+  },
+  "ribbonMasters": [
+    { "id": "formal-a-paper-light", "label": "纸雕光带（正式 A）", "asset": "panorama-bottom-ribbon-formal-a-v1.png" },
+    { "id": "paper-sculpted-flow", "label": "纸雕流光", "asset": "panorama-bottom-ribbon-flow-v1.png" },
+    { "id": "silk-layered-rhythm", "label": "绸带叠韵", "asset": "panorama-bottom-ribbon-silk-v1.png" },
+    { "id": "gold-paper-tide", "label": "金笺轻浪", "asset": "panorama-bottom-ribbon-gold-v1.png" },
+    { "id": "coffee-amber-tide", "label": "沉香潮汐", "asset": "panorama-bottom-ribbon-amber-v1.png" }
+  ],
+  "defaultRibbonMaster": "formal-a-paper-light",
+  "contentSafeBoundaryY": 800,
+  "ribbonCurve": "wide low-frequency primary arc with broad movements crossing card boundaries; every card seam returns to the same height and tangent without restarting a local wave",
+  "ribbonLayering": "three independently painted bands between independent panorama Bezier curves with right-down soft shadow and restrained highlight",
+  "referenceCalibration": "panorama-reference-v4.png is calibration only; default output is redrawn from global curves and shared texture layers, never a card collage",
+  "ribbonMotion": "全景母版使用少量大曲率贝塞尔段，在每张卡内形成宽缓波峰；卡片内部不重启波形，所有卡边界保持同一高度、切线与层间关系。",
+  "locked": ["palette", "paper-fibre", "coffee-masses", "continuous-ribbon-master", "warm-glow", "subtle-foliage"]
+}

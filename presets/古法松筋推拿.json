@@ -1,0 +1,285 @@
+{
+  "version": "3.5.0",
+  "projectId": "gu-fa-song-jin",
+  "projectTitle": "古法松筋推拿",
+  "artDirection": {
+    "id": "reference-v2",
+    "label": "品牌母版 V2.7｜四卡装饰母版",
+    "decorationProfile": "paper-glow",
+    "locked": [
+      "logo",
+      "fontRoles",
+      "waveAnchors",
+      "bottomScape",
+      "safeMargins"
+    ],
+    "cover": "left-heavy-right-light",
+    "audience": "left-light-right-heavy",
+    "referenceV2": {
+      "referenceAlignment": {
+        "cover": {
+          "titleWidthRatio": 0.5,
+          "lockupScale": 1.18,
+          "contentRowY": 438
+        },
+        "audience": {
+          "contentX": 250,
+          "leadY": 360,
+          "mainY": 526,
+          "dividerY": 646,
+          "scenarioY": 742,
+          "leadSize": 58,
+          "mainSize": 104,
+          "scenarioSize": 30,
+          "leadWeight": 400,
+          "mainWeight": 560,
+          "leadLetterSpacing": 3,
+          "mainLetterSpacing": 4,
+          "scenarioLetterSpacing": 1.4,
+          "dividerWidth": 700,
+          "panelWidth": 545
+        },
+        "brandLockup": {
+          "x": 56,
+          "y": 70,
+          "scale": 1.18
+        },
+        "titleRelief": {
+          "highlightDx": -1,
+          "highlightDy": -1,
+          "highlightBlur": 0.9,
+          "highlightOpacity": 0.66,
+          "dx": 4,
+          "dy": 6,
+          "blur": 3.5,
+          "opacity": 0.34
+        },
+        "audienceTitleRelief": {
+          "highlightDx": -1,
+          "highlightDy": -1,
+          "highlightBlur": 0.8,
+          "highlightOpacity": 0.58,
+          "dx": 3,
+          "dy": 4,
+          "blur": 2.4,
+          "opacity": 0.24
+        },
+        "durationGroup": {
+          "mode": "joined-control",
+          "height": 82,
+          "radius": 24
+        },
+        "featureIcon": {
+          "mode": "circle-line",
+          "diameter": 62,
+          "strokeWidth": 2
+        },
+        "featureModule": {
+          "iconX": 1515,
+          "textX": 1645,
+          "startY": 220,
+          "rowGap": 236,
+          "dividerX1": 1560,
+          "dividerX2": 1840
+        }
+      },
+      "bottomScape": {
+        "profile": "flowing-paper-relief-v2",
+        "layers": [
+          "shadow-bed",
+          "main-fold",
+          "rim-highlight",
+          "bounce-light"
+        ],
+        "primaryGlow": {
+          "cardIndex": 0,
+          "x": 1480,
+          "y": 824,
+          "radiusX": 440,
+          "radiusY": 210,
+          "opacity": 0.76
+        },
+        "residualGlow": {
+          "cardIndex": 1,
+          "x": 2050,
+          "y": 850,
+          "radiusX": 360,
+          "radiusY": 180,
+          "opacity": 0.11
+        },
+        "shadowDirection": {
+          "dx": 12,
+          "dy": 16,
+          "blur": 18
+        }
+      }
+    }
+  },
+  "brand": {
+    "name": "和一盲人推拿",
+    "logo": "assets/logo/heyi-logo-primary-b1.png",
+    "logoReverse": "assets/logo/heyi-logo-primary-b1-reverse.png"
+  },
+  "canvas": {
+    "cardWidth": 1920,
+    "cardHeight": 1080,
+    "cardCount": 4
+  },
+  "theme": {
+    "coffee": "#533E2E",
+    "cream": "#EBD8C3",
+    "gold": "#C1A58A",
+    "midCoffee": "#6F5540"
+  },
+  "wave": {
+    "profile": "ribbon-v2",
+    "layers": 3,
+    "amplitude": 92,
+    "baseY": 930,
+    "thickness": 38,
+    "gap": 24,
+    "anchors": [
+      858,
+      760,
+      850,
+      775,
+      842
+    ],
+    "slopes": [
+      0,
+      -0.06,
+      0.05,
+      -0.04,
+      0.03
+    ],
+    "layerOffsets": [
+      0,
+      42,
+      86
+    ],
+    "shadowDx": 10,
+    "shadowDy": 12,
+    "shadowBlur": 15
+  },
+  "material": {
+    "paperTexture": "assets/textures/warm-paper-source-d.png",
+    "ambientShadow": "assets/textures/ambient-paper-shadow.svg",
+    "paperOpacity": 0.08,
+    "shadowOpacity": 0.26,
+    "shadowBlur": 12
+  },
+  "cards": [
+    {
+      "id": "cover-01",
+      "type": "cover",
+      "title": "项目封面",
+      "visible": true,
+      "data": {
+        "projectName": "古法松筋推拿",
+        "description": "全身放松",
+        "durationOptions": [
+          {
+            "label": "60分钟",
+            "featured": true
+          },
+          {
+            "label": "90分钟",
+            "featured": false
+          }
+        ]
+      },
+      "hiddenLayers": []
+    },
+    {
+      "id": "audience-01",
+      "type": "audience",
+      "title": "适合人群与特点",
+      "visible": true,
+      "data": {
+        "lead": "给久坐、开车、劳累后",
+        "main": "总觉得发紧的你",
+        "scenarios": [
+          "久坐办公",
+          "开车通勤",
+          "带娃劳累",
+          "体力工作"
+        ],
+        "features": [
+          {
+            "icon": "relax",
+            "label": "整体放松"
+          },
+          {
+            "icon": "body",
+            "label": "全身舒缓"
+          },
+          {
+            "icon": "adjust",
+            "label": "力度可调"
+          }
+        ]
+      },
+      "hiddenLayers": []
+    },
+    {
+      "id": "compare-03",
+      "type": "compare",
+      "title": "项目对比",
+      "visible": true,
+      "data": {
+        "currentName": "古法松筋推拿",
+        "currentIcon": "songjin",
+        "otherName": "专项部位特调",
+        "otherIcon": "zhuanxiang",
+        "rows": [
+          {
+            "kind": "duration",
+            "current": "60 / 90 分钟",
+            "other": "45–50 分钟"
+          },
+          {
+            "kind": "scope",
+            "current": "整体放松",
+            "other": "重点部位"
+          },
+          {
+            "kind": "audience",
+            "current": "想完整放松一次",
+            "other": "某个部位反复紧绷"
+          }
+        ],
+        "footnote": "自由消费，按需选择"
+      },
+      "hiddenLayers": []
+    },
+    {
+      "id": "close-04",
+      "type": "close",
+      "title": "门店承诺",
+      "visible": true,
+      "data": {
+        "title": "门店承诺",
+        "slogan": "手法好，松得了",
+        "promises": [
+          {
+            "icon": "price",
+            "label": "价格透明",
+            "detail": "项目与价格提前说明"
+          },
+          {
+            "icon": "clean",
+            "label": "环境干净",
+            "detail": "布草与空间保持整洁"
+          }
+        ],
+        "bookingDock": [
+          "提前预约",
+          "到店体验",
+          "给出反馈"
+        ]
+      },
+      "hiddenLayers": []
+    }
+  ],
+  "activeCardId": "cover-01"
+}

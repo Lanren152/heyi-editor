@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>和一团购头图编辑器</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand-heading">
+        <div class="eyebrow">HE YI / GROUPBUY VISUAL SYSTEM</div>
+        <h1>和一团购头图编辑器</h1>
+        <p>语义图层 · 连续波浪 · 可编辑中文 · 本地导出</p>
+      </div>
+      <div class="header-actions">
+        <span id="saveStatus" class="save-status" aria-live="polite">本地自动保存已开启</span>
+        <button class="button button-ghost" id="resetProject" type="button">恢复当前项目</button>
+        <button class="button button-primary" id="exportJson" type="button">导出项目 JSON</button>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <aside class="sidebar controls-sidebar" aria-label="编辑控制">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">EDIT</span>
+            <h2>编辑控制</h2>
+          </div>
+          <span class="lock-badge">锁定品牌资产</span>
+        </div>
+        <section class="project-switcher" aria-label="项目选择">
+          <label for="projectSelector">当前项目</label>
+          <select id="projectSelector" class="select-control" aria-label="选择项目"></select>
+          <button id="createBlankProject" class="button button-ghost full" type="button">＋ 创建新项目（空白）</button>
+          <div class="field-help">项目内容分别自动保存；空白项目保留四卡和正式 A 材质。</div>
+        </section>
+        <nav class="tabs" aria-label="编辑选项卡" role="tablist">
+          <button class="tab is-active" data-tab="content" role="tab" aria-selected="true" type="button">内容</button>
+          <button class="tab" data-tab="theme" role="tab" aria-selected="false" type="button">主题</button>
+          <button class="tab" data-tab="material" role="tab" aria-selected="false" type="button">材质</button>
+          <button class="tab" data-tab="layers" role="tab" aria-selected="false" type="button">图层</button>
+        </nav>
+        <section id="tabPanel" class="tab-panel" aria-live="polite"></section>
+      </aside>
+
+      <section class="workspace" aria-label="画布预览">
+        <div class="workspace-toolbar">
+          <div>
+            <span class="eyebrow">PREVIEW</span>
+            <h2 id="previewTitle">连续套图预览</h2>
+          </div>
+          <div class="toolbar-actions">
+            <div class="segmented" role="group" aria-label="预览模式">
+              <button class="segment is-active" data-preview-mode="panorama" type="button">连续套图</button>
+              <button class="segment" data-preview-mode="single" type="button">当前单卡</button>
+              <button class="segment" data-preview-mode="background" type="button">四卡背景</button>
+            </div>
+            <div class="single-nav" aria-label="当前单卡导航">
+              <button class="mini-button" data-preview-nav="prev" type="button" aria-label="上一张卡片">‹</button>
+              <span id="singlePreviewPosition" class="single-nav-position" aria-live="polite">—</span>
+              <button class="mini-button" data-preview-nav="next" type="button" aria-label="下一张卡片">›</button>
+            </div>
+            <button class="button button-ghost seam-toggle" id="toggleSeamGuides" type="button" aria-pressed="false">显示接缝参考线</button>
+            <button class="button button-ghost" id="exportCurrentPng" type="button">导出当前 PNG</button>
+            <button class="button button-ghost" id="exportPanoramaPng" type="button">导出整套 PNG</button>
+          </div>
+        </div>
+        <div id="previewHost" class="preview-host" aria-label="可视化预览" aria-busy="true"><div class="preview-loading" role="status">正在载入绘制材质…</div></div>
+        <div class="diagnostics" id="diagnostics" aria-live="polite"></div>
+        <div class="preview-note">品牌母版 V3：四张绘制型背景材质先建立连续视觉节奏，编辑器再精确叠加 Logo、中文、时间和图标。可在“四卡背景”检查图二到图三的色域与纸雕过渡。</div>
+      </section>
+
+      <aside class="sidebar cards-sidebar" aria-label="卡片序列与导出">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">SEQUENCE</span>
+            <h2>卡片序列</h2>
+          </div>
+          <span id="cardCountBadge" class="count-badge">—</span>
+        </div>
+        <div class="card-actions-top">
+          <label class="sr-only" for="newCardType">新增卡片版式</label>
+          <select id="newCardType" class="select-control">
+            <option value="cover">项目封面（固定第 1 张）</option>
+            <option value="audience">适合人群与特点（固定第 2 张）</option>
+            <option value="compare">项目对比（固定第 3 张）</option>
+            <option value="close">门店承诺（固定第 4 张）</option>
+          </select>
+          <button id="addCard" class="button button-primary" type="button">新增</button>
+        </div>
+        <div id="cardList" class="card-list" aria-label="卡片列表"></div>
+        <div class="sequence-hint">四张卡片按固定角色顺序排列；可选择卡片编辑内容，也可控制是否参与预览。</div>
+        <section class="export-panel" aria-labelledby="exportHeading">
+          <div class="section-heading">
+            <span class="eyebrow">OUTPUT</span>
+            <h3 id="exportHeading">导出与版本</h3>
+          </div>
+          <button class="export-row" id="exportSvg" type="button"><span>SVG 源稿</span><span>→</span></button>
+          <button class="export-row" id="exportThumb" type="button"><span>当前缩略图 640×360</span><span>→</span></button>
+          <button class="export-row" id="exportManifest" type="button"><span>导出清单 Manifest</span><span>→</span></button>
+          <label class="export-row file-row" for="importJson"><span>导入项目 JSON</span><span>↥</span></label>
+          <input id="importJson" class="sr-only" type="file" accept="application/json,.json" />
+        </section>
+      </aside>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
