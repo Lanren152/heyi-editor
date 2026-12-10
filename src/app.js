@@ -12,7 +12,7 @@ import {
 import { getTemplate, getTemplateLabel } from './templates.js';
 import { PROJECT_REGISTRY, loadProjectPreset } from './project-registry.js';
 import { getLayersForCard, toggleLayer } from './layers.js';
-import { getDecorSlots } from './decor.js';
+import { DECOR_SCALE_MIN, getDecorLayout, getDecorMaxScale, getDecorSlot, getDecorSlots } from './decor.js';
 import { getAdjacentCardIndex } from './navigation.js';
 import { getDiagnostics, renderProject, renderSeriesBackground, sliceCard } from './svg.js';
 import { exportJson, exportManifest, exportPng, exportSvg, exportThumbnail, prepareSvg } from './export.js';
@@ -360,10 +360,12 @@ function renderDecorEditor(card) {
   const rows = slots.map((slot) => {
     const current = project.decor?.[slot.id] || {};
     const options = ['<option value="">未配置</option>', ...assets.map((asset) => `<option value="${escapeHtml(asset.src)}" ${asset.src === current.src ? 'selected' : ''}>${escapeHtml(asset.label || asset.id)}</option>`)].join('');
-    const controls = current.src ? `<div class="decor-controls"><label>缩放 <input class="number-input" type="range" min="0.7" max="1.1" step="0.01" value="${current.scale ?? 1}" data-decor-scale="${slot.id}"/></label><label>X <input class="number-input" type="number" min="-24" max="24" step="1" value="${current.offsetX ?? 0}" data-decor-offset-x="${slot.id}"/></label><label>Y <input class="number-input" type="number" min="-24" max="24" step="1" value="${current.offsetY ?? 0}" data-decor-offset-y="${slot.id}"/></label></div>` : '';
-    return `<div class="field-group decor-slot"><label for="decor-${slot.id}">${escapeHtml(slot.label)}</label><select id="decor-${slot.id}" class="select-control" data-decor-src="${slot.id}">${options}</select>${controls}<div class="field-help">${assets.length ? '素材来自 assets/props 清单，只在本卡内渲染。' : '本项目还没有素材，先在 assets/props 里配置。'}</div></div>`;
+    const layout = current.src ? getDecorLayout(slot, current) : null;
+    const maxScale = getDecorMaxScale(slot);
+    const controls = layout ? `<div class="decor-controls"><label>缩放 <input class="number-input" type="range" min="${DECOR_SCALE_MIN}" max="${maxScale}" step="0.01" value="${layout.scale}" data-decor-scale="${slot.id}"/><span class="decor-scale-readout" data-decor-scale-readout="${slot.id}">${layout.scale.toFixed(2)}</span></label><label>X <input class="number-input" type="number" min="${-Math.floor(layout.maxOffsetX)}" max="${Math.floor(layout.maxOffsetX)}" step="1" value="${layout.offsetX}" data-decor-offset-x="${slot.id}"/></label><label>Y <input class="number-input" type="number" min="${-Math.floor(layout.maxOffsetY)}" max="${Math.floor(layout.maxOffsetY)}" step="1" value="${layout.offsetY}" data-decor-offset-y="${slot.id}"/></label></div><div class="field-help">在预览里直接按住道具就能拖，X/Y 是相对默认位置的偏移；上限到摆放区边缘（X ±${Math.floor(layout.maxOffsetX)}px，Y ±${Math.floor(layout.maxOffsetY)}px），缩放最大 ${maxScale}。</div>` : '';
+    return `<div class="field-group decor-slot"><label for="decor-${slot.id}">${escapeHtml(slot.label)}</label><select id="decor-${slot.id}" class="select-control" data-decor-src="${slot.id}">${options}</select>${controls}<div class="field-help">${assets.length ? '素材来自 assets/props 清单，只在本卡内渲染；摆放区已避让标题列和卡边。' : '本项目还没有素材，先在 assets/props 里配置。'}</div></div>`;
   }).join('');
-  return `<div class="panel-intro"><span class="eyebrow">PROJECT PROPS</span><p>每个项目最多两件道具：封面左侧主位、人群页顶位。按固定素材位叠加，不跨接缝、不遮挡正文；封面放了道具，那枚大 Logo 水印会自动让位。</p></div>${rows}`;
+  return `<div class="panel-intro"><span class="eyebrow">PROJECT PROPS</span><p>每个项目最多两件道具：封面主道具、人群页顶部道具。道具在各自的摆放区内可自由拖动、放大，越界会自动夹住；封面放了道具，那枚大 Logo 水印会自动让位。</p></div>${rows}`;
 }
 
 function renderThemePanel() {
@@ -415,7 +417,7 @@ function debugSlotOverlay() {
   const index = Math.max(0, project.cards.findIndex((item) => item.id === card.id));
   const offsetX = index * 1920;
   const scale = previewMode === 'single' ? 1 : project.cards.length;
-  return slots.map((slot) => `<g data-debug-slot="${slot.id}" transform="translate(${offsetX} 0)"><rect x="${slot.x}" y="${slot.y}" width="${slot.width}" height="${slot.height}" fill="none" stroke="#533E2E" stroke-width="2" vector-effect="non-scaling-stroke" stroke-dasharray="${8 * scale} ${8 * scale}" opacity="0.85"/><text x="${slot.x + 8 * scale}" y="${slot.y + 24 * scale}" fill="#533E2E" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="${20 * scale}">${slot.id}</text></g>`).join('');
+  return slots.map((slot) => `<g data-debug-slot="${slot.id}" transform="translate(${offsetX} 0)"><rect x="${slot.area.x}" y="${slot.area.y}" width="${slot.area.width}" height="${slot.area.height}" fill="none" stroke="#533E2E" stroke-width="2" vector-effect="non-scaling-stroke" stroke-dasharray="${8 * scale} ${8 * scale}" opacity="0.85"/><text x="${slot.area.x + 8 * scale}" y="${slot.area.y + 24 * scale}" fill="#533E2E" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="${20 * scale}">${slot.id} 摆放区</text></g>`).join('');
 }
 
 function withSeamGuides(svg) {
@@ -509,6 +511,71 @@ function addCard(type) {
   commit(true);
 }
 
+// 预览里直接拖道具：拖动期间只给 SVG 分组加位移，松手才写数据、记一次撤销。
+// 坐标换算走 svg 的屏幕矩阵，单卡缩放到多大都能对上；越界按摆放区实时夹紧。
+let decorDrag = null;
+
+function decorDragStart(event) {
+  if (previewMode !== 'single' || (event.button !== undefined && event.button !== 0)) return;
+  const host = $('#previewHost');
+  const group = event.target.closest?.('[data-decor-slot]');
+  if (!host || !group) return;
+  const slotId = group.getAttribute('data-decor-slot');
+  const entry = project.decor?.[slotId];
+  const slot = getDecorSlot(slotId);
+  const svg = host.querySelector('svg');
+  const matrix = svg?.getScreenCTM();
+  if (!entry || !slot || !matrix) return;
+  const layout = getDecorLayout(slot, entry);
+  event.preventDefault();
+  decorDrag = {
+    slotId,
+    group,
+    entry,
+    pointerId: event.pointerId,
+    startClientX: event.clientX,
+    startClientY: event.clientY,
+    startOffsetX: layout.offsetX,
+    startOffsetY: layout.offsetY,
+    maxOffsetX: layout.maxOffsetX,
+    maxOffsetY: layout.maxOffsetY,
+    pxToUserX: 1 / matrix.a,
+    pxToUserY: 1 / matrix.d,
+    moved: false,
+  };
+  group.classList.add('is-dragging');
+  window.addEventListener('pointermove', decorDragMove);
+  window.addEventListener('pointerup', decorDragEnd);
+  window.addEventListener('pointercancel', decorDragEnd);
+}
+
+function decorDragMove(event) {
+  if (!decorDrag || event.pointerId !== decorDrag.pointerId) return;
+  event.preventDefault();
+  const deltaX = (event.clientX - decorDrag.startClientX) * decorDrag.pxToUserX;
+  const deltaY = (event.clientY - decorDrag.startClientY) * decorDrag.pxToUserY;
+  const nextX = Math.min(decorDrag.maxOffsetX, Math.max(-decorDrag.maxOffsetX, decorDrag.startOffsetX + deltaX));
+  const nextY = Math.min(decorDrag.maxOffsetY, Math.max(-decorDrag.maxOffsetY, decorDrag.startOffsetY + deltaY));
+  decorDrag.nextOffsetX = nextX;
+  decorDrag.nextOffsetY = nextY;
+  if (Math.abs(deltaX) + Math.abs(deltaY) > 1) decorDrag.moved = true;
+  decorDrag.group.setAttribute('transform', `translate(${(nextX - decorDrag.startOffsetX).toFixed(1)} ${(nextY - decorDrag.startOffsetY).toFixed(1)})`);
+}
+
+function decorDragEnd(event) {
+  if (!decorDrag || event.pointerId !== decorDrag.pointerId) return;
+  const drag = decorDrag;
+  decorDrag = null;
+  window.removeEventListener('pointermove', decorDragMove);
+  window.removeEventListener('pointerup', decorDragEnd);
+  window.removeEventListener('pointercancel', decorDragEnd);
+  drag.group.classList.remove('is-dragging');
+  if (!drag.moved) return;
+  drag.entry.offsetX = Math.round(drag.nextOffsetX ?? drag.startOffsetX);
+  drag.entry.offsetY = Math.round(drag.nextOffsetY ?? drag.startOffsetY);
+  commit(true);
+}
+
 function handlePanelInput(event) {
   const target = event.target;
   const card = activeCard();
@@ -546,10 +613,25 @@ function handlePanelInput(event) {
   } else if (target.matches('[data-decor-scale], [data-decor-offset-x], [data-decor-offset-y]')) {
     const slotId = target.dataset.decorScale || target.dataset.decorOffsetX || target.dataset.decorOffsetY;
     const entry = project.decor?.[slotId];
-    if (!entry) return;
-    if (target.dataset.decorScale) entry.scale = Math.min(1.1, Math.max(0.7, Number(target.value)));
-    if (target.dataset.decorOffsetX) entry.offsetX = Math.min(24, Math.max(-24, Math.round(Number(target.value))));
-    if (target.dataset.decorOffsetY) entry.offsetY = Math.min(24, Math.max(-24, Math.round(Number(target.value))));
+    const slot = getDecorSlot(slotId);
+    if (!entry || !slot) return;
+    const maxScale = getDecorMaxScale(slot);
+    if (target.dataset.decorScale) entry.scale = Math.min(maxScale, Math.max(DECOR_SCALE_MIN, Number(target.value)));
+    const layout = getDecorLayout(slot, entry);
+    if (target.dataset.decorScale) {
+      // 缩放后可用位移会变，旧偏移要跟着收回区内，否则滑块会显示一个越界值。
+      entry.offsetX = Math.round(layout.offsetX);
+      entry.offsetY = Math.round(layout.offsetY);
+      entry.scale = layout.scale;
+      const readout = document.querySelector(`[data-decor-scale-readout="${slotId}"]`);
+      if (readout) readout.textContent = layout.scale.toFixed(2);
+      const xInput = document.querySelector(`[data-decor-offset-x="${slotId}"]`);
+      const yInput = document.querySelector(`[data-decor-offset-y="${slotId}"]`);
+      if (xInput) { const limit = Math.floor(layout.maxOffsetX); xInput.min = String(-limit); xInput.max = String(limit); xInput.value = String(entry.offsetX); }
+      if (yInput) { const limit = Math.floor(layout.maxOffsetY); yInput.min = String(-limit); yInput.max = String(limit); yInput.value = String(entry.offsetY); }
+    }
+    if (target.dataset.decorOffsetX) entry.offsetX = Math.round(Math.min(layout.maxOffsetX, Math.max(-layout.maxOffsetX, Number(target.value))));
+    if (target.dataset.decorOffsetY) entry.offsetY = Math.round(Math.min(layout.maxOffsetY, Math.max(-layout.maxOffsetY, Number(target.value))));
     commit(false);
   }
 }
@@ -697,6 +779,7 @@ document.addEventListener('click', (event) => {
   handleCardClick(event);
 });
 
+$('#previewHost').addEventListener('pointerdown', decorDragStart);
 $('#tabPanel').addEventListener('input', handlePanelInput);
 $('#tabPanel').addEventListener('change', handlePanelChange);
 $('#projectSelector').addEventListener('change', (event) => { switchProject(event.target.value); });
