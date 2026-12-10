@@ -191,3 +191,13 @@ input[type="range"] { width: 100%; accent-color: var(--coffee); }
   .preview-host { margin-top: 14px; padding: 10px; border-radius: 12px; }
   .preview-note { font-size: 12px; }
 }
+
+.project-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.card-actions-top[hidden] { display: none; }
+.decor-slot .select-control { margin-top: 2px; }
+.decor-controls { display: grid; grid-template-columns: 1fr 64px 64px; gap: 8px; align-items: end; margin-top: 8px; }
+.decor-controls label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--mid); }
+.decor-controls input[type="range"] { width: 100%; padding: 0; accent-color: var(--coffee); }
+.field-counter { min-width: 30px; text-align: right; font-size: 11px; color: #8a7a6c; }
+.field-counter.is-warning { color: #a34b32; }
+.compare-row-editor { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; }

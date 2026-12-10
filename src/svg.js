@@ -1,4 +1,5 @@
 import { isLayerVisible } from './layers.js';
+import { renderDecor } from './decor.js';
 
 const W = 1920;
 const H = 1080;
@@ -485,6 +486,7 @@ function defs(project, theme) {
     <linearGradient id="compareAxisFadeUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${theme.gold}" stop-opacity="0"/><stop offset="1" stop-color="${theme.gold}" stop-opacity="0.36"/></linearGradient>
     <linearGradient id="compareAxisFadeDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${theme.gold}" stop-opacity="0.36"/><stop offset="1" stop-color="${theme.gold}" stop-opacity="0"/></linearGradient>
     <filter id="closeDockShadow" x="-15%" y="-25%" width="130%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="19" flood-color="${theme.coffee}" flood-opacity="0.24"/></filter>
+    <filter id="decorContactShadow" x="-40%" y="-160%" width="180%" height="420%"><feGaussianBlur stdDeviation="9"/></filter>
     <filter id="controlShadow" x="-20%" y="-25%" width="140%" height="150%"><feDropShadow dx="4" dy="6" stdDeviation="5" flood-color="${theme.coffee}" flood-opacity="0.16"/></filter>
     <filter id="titleRelief" x="-15%" y="-20%" width="140%" height="160%"><feDropShadow dx="${titleRelief.highlightDx}" dy="${titleRelief.highlightDy}" stdDeviation="${titleRelief.highlightBlur}" flood-color="#fff9ef" flood-opacity="${titleRelief.highlightOpacity}"/><feDropShadow dx="${titleRelief.dx}" dy="${titleRelief.dy}" stdDeviation="${titleRelief.blur}" flood-color="#2f1d12" flood-opacity="${titleRelief.opacity}"/></filter>
     <filter id="audienceTitleRelief" x="-15%" y="-20%" width="140%" height="160%"><feDropShadow dx="${audienceTitleRelief.highlightDx}" dy="${audienceTitleRelief.highlightDy}" stdDeviation="${audienceTitleRelief.highlightBlur}" flood-color="#fff9ef" flood-opacity="${audienceTitleRelief.highlightOpacity}"/><feDropShadow dx="${audienceTitleRelief.dx}" dy="${audienceTitleRelief.dy}" stdDeviation="${audienceTitleRelief.blur}" flood-color="#2f1d12" flood-opacity="${audienceTitleRelief.opacity}"/></filter>
@@ -499,7 +501,7 @@ function buildScene(project, { countOverride = null, includeContent = true } = {
   const theme = project.theme;
   const renderableCards = cards.slice(0, count);
   const cardGroups = includeContent ? renderableCards.map((card, index) => {
-    const content = card.visible === false ? '' : renderCardContent(project, card, theme, index);
+    const content = card.visible === false ? '' : `${renderDecor(project, card)}${renderCardContent(project, card, theme, index)}`;
     return `<g id="card-${escapeXml(card.id)}" transform="translate(${index * W} 0)">${content}</g>`;
   }).join('') : '';
   const backgroundVisible = includeContent ? renderableCards.some((card) => isLayerVisible(card, 'texture')) : true;
@@ -570,6 +572,26 @@ export function getSeamDiagnostics(project) {
   return { valid, seams, topAtmosphereSeams, upperMassSeams };
 }
 
+const BANNED_MEDICAL_TERMS = ['治疗', '治愈', '根治', '一次见效', '包好', '专科', '康复中心', '正骨馆', '专家', '名师', '祖传', '药到病除', '疗效'];
+const BANNED_DISEASE_TERMS = ['颈椎病', '腰椎间盘突出', '肩周炎', '腰肌劳损', '坐骨神经痛', '腱鞘炎', '关节炎'];
+const BANNED_EVALUATION_TERMS = ['更值', '更划算', '性价比'];
+
+function collectProjectText(value, output = []) {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text) output.push(text);
+    return output;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectProjectText(item, output));
+    return output;
+  }
+  if (value && typeof value === 'object') {
+    Object.values(value).forEach((item) => collectProjectText(item, output));
+  }
+  return output;
+}
+
 export function getDiagnostics(project) {
   const errors = [];
   const warnings = [];
@@ -578,6 +600,36 @@ export function getDiagnostics(project) {
     if (card.type === 'audience' && !String(card.data.main || '').trim()) errors.push(`第 ${index + 1} 张缺少主表达`);
     if (String(card.data.projectName || card.data.main || '').length > 22) warnings.push(`第 ${index + 1} 张标题可能需要缩短`);
     if (card.type === 'cover' && (card.data.durationOptions || []).length > 3) warnings.push(`第 ${index + 1} 张时间选项最多显示 3 个`);
+    const texts = collectProjectText(card.data);
+    const found = new Set();
+    texts.forEach((text) => {
+      BANNED_MEDICAL_TERMS.forEach((term) => {
+        if (text.includes(term) && !found.has(term)) {
+          found.add(term);
+          errors.push(`第 ${index + 1} 张出现禁用词「${term}」`);
+        }
+      });
+      BANNED_DISEASE_TERMS.forEach((term) => {
+        if (text.includes(term) && !found.has(term)) {
+          found.add(term);
+          errors.push(`第 ${index + 1} 张出现疾病名称「${term}」`);
+        }
+      });
+      BANNED_EVALUATION_TERMS.forEach((term) => {
+        if (text.includes(term) && !found.has(term)) {
+          found.add(term);
+          warnings.push(`第 ${index + 1} 张出现评价性措辞「${term}」`);
+        }
+      });
+    });
+    if (card.type === 'audience') {
+      (card.data.features || []).forEach((feature, featureIndex) => {
+        const label = String(feature?.label || '').trim();
+        if (label && (label.length < 2 || label.length > 6)) {
+          warnings.push(`第 ${index + 1} 张特点 ${featureIndex + 1}「${label}」为 ${label.length} 字，建议 2–6 字`);
+        }
+      });
+    }
   });
   const seams = getSeamDiagnostics(project);
   if (!seams.valid) errors.push('连续波带母版参数异常，请恢复品牌母版。');

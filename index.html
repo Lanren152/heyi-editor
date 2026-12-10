@@ -16,6 +16,7 @@
       </div>
       <div class="header-actions">
         <span id="saveStatus" class="save-status" aria-live="polite">本地自动保存已开启</span>
+        <button class="button button-ghost" id="undoProject" type="button" disabled>撤销</button>
         <button class="button button-ghost" id="resetProject" type="button">恢复当前项目</button>
         <button class="button button-primary" id="exportJson" type="button">导出项目 JSON</button>
       </div>
@@ -33,7 +34,7 @@
         <section class="project-switcher" aria-label="项目选择">
           <label for="projectSelector">当前项目</label>
           <select id="projectSelector" class="select-control" aria-label="选择项目"></select>
-          <button id="createBlankProject" class="button button-ghost full" type="button">＋ 创建新项目（空白）</button>
+          <div class="project-actions"><button id="copyProject" class="button button-ghost" type="button">复制当前项目</button><button id="createBlankProject" class="button button-ghost" type="button">＋ 新建空白项目</button></div>
           <div class="field-help">项目内容分别自动保存；空白项目保留四卡和正式 A 材质。</div>
         </section>
         <nav class="tabs" aria-label="编辑选项卡" role="tablist">
@@ -63,6 +64,7 @@
               <button class="mini-button" data-preview-nav="next" type="button" aria-label="下一张卡片">›</button>
             </div>
             <button class="button button-ghost seam-toggle" id="toggleSeamGuides" type="button" aria-pressed="false">显示接缝参考线</button>
+            <button class="button button-ghost seam-toggle" id="toggleSafeArea" type="button" aria-pressed="false">显示安全区参考线</button>
             <button class="button button-ghost" id="exportCurrentPng" type="button">导出当前 PNG</button>
             <button class="button button-ghost" id="exportPanoramaPng" type="button">导出整套 PNG</button>
           </div>

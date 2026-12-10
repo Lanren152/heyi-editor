@@ -10,12 +10,14 @@ const CARD_LAYERS = {
     { id: 'projectTitle', label: '项目名称', type: 'text' },
     { id: 'projectDescription', label: '核心体验', type: 'text' },
     { id: 'durations', label: '时间选项', type: 'controls' },
+    { id: 'decor', label: '项目道具', type: 'image' },
   ],
   audience: [
     { id: 'audienceLead', label: '情境铺垫', type: 'text' },
     { id: 'audienceMain', label: '主表达', type: 'text' },
     { id: 'scenarios', label: '生活场景', type: 'text' },
     { id: 'features', label: '核心特点', type: 'features' },
+    { id: 'decor', label: '项目道具', type: 'image' },
   ],
   compare: [
     { id: 'compareNames', label: '项目名与图标', type: 'text' },
@@ -41,6 +43,7 @@ const CARD_LAYERS = {
     { id: 'closeSlogan', label: '品牌口号', type: 'text' },
     { id: 'closePromises', label: '两项承诺', type: 'text' },
     { id: 'closeDock', label: '预约 Dock', type: 'process' },
+    { id: 'decor', label: '项目道具', type: 'image' },
   ],
 };
 

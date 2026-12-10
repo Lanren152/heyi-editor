@@ -1,4 +1,5 @@
 import {
+  COMPARE_ROW_KINDS,
   createBlankProject,
   createDefaultCard,
   createDefaultProject,
@@ -11,6 +12,7 @@ import {
 import { getTemplate, getTemplateLabel } from './templates.js';
 import { PROJECT_REGISTRY, loadProjectPreset } from './project-registry.js';
 import { getLayersForCard, toggleLayer } from './layers.js';
+import { getDecorSlots } from './decor.js';
 import { getAdjacentCardIndex } from './navigation.js';
 import { getDiagnostics, renderProject, renderSeriesBackground, sliceCard } from './svg.js';
 import { exportJson, exportManifest, exportPng, exportSvg, exportThumbnail, prepareSvg } from './export.js';
@@ -25,6 +27,11 @@ const RESPONSIVE_STACK_BREAKPOINT = 1040;
 const isNarrowViewport = () => window.matchMedia?.(`(max-width: ${RESPONSIVE_STACK_BREAKPOINT}px)`).matches === true;
 let previewMode = isNarrowViewport() ? 'single' : 'panorama';
 let showSeamGuides = false;
+let showSafeArea = false;
+let propManifest = {};
+const DEBUG_SLOTS = new URLSearchParams(window.location.search).get('debug') === 'slots';
+let undoStack = [];
+let lastSnapshot = null;
 let toastTimer = null;
 let previewRenderId = 0;
 
@@ -70,12 +77,30 @@ function getCustomProjectTitle(projectId) {
 
 function saveProject() {
   project = normalizeProject(project);
+  const snapshot = serializeProject(project);
+  if (lastSnapshot !== null && snapshot !== lastSnapshot) {
+    undoStack.push(lastSnapshot);
+    if (undoStack.length > 40) undoStack.shift();
+  }
+  lastSnapshot = snapshot;
+  updateUndoButton();
   const projectId = project.projectId || 'gu-fa-song-jin';
   project.projectId = projectId;
   localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
   localStorage.setItem(projectStorageKey(projectId), serializeProject(project));
   if (projectId === 'gu-fa-song-jin') localStorage.setItem(STORAGE_KEY, serializeProject(project));
   $('#saveStatus').textContent = `已保存 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+async function loadPropManifest() {
+  try {
+    const response = await fetch('assets/props/manifest.json', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`manifest ${response.status}`);
+    const data = await response.json();
+    propManifest = data && typeof data === 'object' ? data : {};
+  } catch {
+    propManifest = {};
+  }
 }
 
 async function initializeProject() {
@@ -89,6 +114,9 @@ async function initializeProject() {
       console.warn('项目预设读取失败，已使用古法松筋推拿样板。', error);
     }
   }
+  await loadPropManifest();
+  lastSnapshot = serializeProject(project);
+  updateUndoButton();
   renderAll();
 }
 function renderProjectSelector() {
@@ -108,6 +136,8 @@ async function switchProject(projectId) {
     else if (projectId.startsWith('custom-')) project = createBlankProject(projectId, getCustomProjectTitle(projectId));
     else project = normalizeProject(await loadProjectPreset(projectId));
     project.projectId = projectId;
+    undoStack = [];
+    lastSnapshot = null;
     localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
     saveProject();
     activeTab = 'content';
@@ -124,6 +154,8 @@ function createNewProject() {
   const title = '新项目';
   saveCustomProjects([...getCustomProjects(), { id: projectId, title }]);
   project = createBlankProject(projectId, title);
+  undoStack = [];
+  lastSnapshot = null;
   localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
   saveProject();
   renderProjectSelector();
@@ -150,6 +182,8 @@ async function resetCurrentProject() {
     project.projectId = projectId;
     project.projectTitle = PROJECT_REGISTRY.find((item) => item.id === projectId)?.title || project.projectTitle;
   }
+  undoStack = [];
+  lastSnapshot = null;
   commit(true);
   notify(
     projectId.startsWith('custom-')
@@ -172,6 +206,48 @@ function notify(message) {
   toast.classList.add('is-visible');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2600);
+}
+
+function updateUndoButton() {
+  const button = $('#undoProject');
+  if (button) button.disabled = undoStack.length === 0;
+}
+
+function undoProject() {
+  if (!undoStack.length) return notify('没有可撤销的修改。');
+  const snapshot = undoStack.pop();
+  project = normalizeProject(JSON.parse(snapshot));
+  lastSnapshot = serializeProject(project);
+  localStorage.setItem(ACTIVE_PROJECT_KEY, project.projectId);
+  localStorage.setItem(projectStorageKey(project.projectId), lastSnapshot);
+  renderProjectSelector();
+  renderAll();
+  updateUndoButton();
+  notify('已撤销上一步。');
+}
+
+function copyCurrentProject() {
+  const clone = normalizeProject(JSON.parse(serializeProject(project)));
+  const projectId = `custom-${Date.now()}`;
+  const title = `${clone.projectTitle || clone.cards?.[0]?.data?.projectName || '项目'} 副本`;
+  clone.projectId = projectId;
+  clone.projectTitle = title;
+  clone.cards.forEach((card, index) => { card.id = `${card.type}-${Date.now()}-${index}`; });
+  clone.activeCardId = clone.cards[0].id;
+  saveCustomProjects([...getCustomProjects(), { id: projectId, title }]);
+  project = clone;
+  undoStack = [];
+  lastSnapshot = null;
+  localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
+  commit(true);
+  notify('已复制为新的自定义项目。');
+}
+
+function swapCompareCard(card) {
+  const data = card.data;
+  [data.currentName, data.otherName] = [data.otherName, data.currentName];
+  [data.currentIcon, data.otherIcon] = [data.otherIcon, data.currentIcon];
+  (data.rows || []).forEach((row) => { [row.current, row.other] = [row.other, row.current]; });
 }
 
 function activeCard() { return getCard(project); }
@@ -230,8 +306,10 @@ function renderContentPanel(card) {
   const durationSection = card.type === 'cover' ? renderDurationEditor(card) : '';
   const featureSection = card.type === 'audience' ? renderFeatureEditor(card) : '';
   const closeSection = card.type === 'close' ? renderClosePromiseEditor(card) : '';
+  const compareSwap = card.type === 'compare' ? `${renderCompareRowsEditor(card)}<div class="field-group"><button class="button button-ghost full" data-swap-compare type="button">左右项目互换</button><div class="field-help">交换左右项目名称、图标和三行内容，不改变版式。</div></div>` : '';
+  const decorSection = renderDecorEditor(card);
   const brandField = `<div class="field-group"><label for="project-brand-name">品牌店名</label><input class="text-input" id="project-brand-name" data-project-path="brand.name" value="${escapeHtml(project.brand.name || '')}"/></div>`;
-  return `${brandField}<div class="panel-intro"><span class="eyebrow">${escapeHtml(template.label)}</span><p>${escapeHtml(template.description)}</p></div>${fields}${durationSection}${featureSection}${closeSection}<div class="field-help">中文文字保持可编辑 SVG。品牌 Logo、字体角色、绘制材质母版与安全边距由系统约束。</div>`;
+  return `${brandField}<div class="panel-intro"><span class="eyebrow">${escapeHtml(template.label)}</span><p>${escapeHtml(template.description)}</p></div>${fields}${durationSection}${featureSection}${closeSection}${compareSwap}${decorSection}<div class="field-help">中文文字保持可编辑 SVG。品牌 Logo、字体角色、绘制材质母版与安全边距由系统约束。</div>`;
 }
 
 function getPathValue(card, relativePath) {
@@ -260,12 +338,32 @@ function renderDurationEditor(card) {
 
 function renderFeatureEditor(card) {
   const features = card.data.features || [];
-  return `<div class="field-group"><label>核心特点（建议 3 项）</label><div class="stack">${features.map((item, index) => `<div class="feature-row"><select class="icon-select" data-feature-icon="${index}" aria-label="核心特点图标 ${index + 1}"><option value="relax" ${item.icon === 'relax' ? 'selected' : ''}>舒</option><option value="body" ${item.icon === 'body' ? 'selected' : ''}>身</option><option value="adjust" ${item.icon === 'adjust' ? 'selected' : ''}>调</option></select><input class="text-input" data-feature-label="${index}" value="${escapeHtml(item.label)}" aria-label="核心特点文字 ${index + 1}"/></div>`).join('')}</div></div>`;
+  return `<div class="field-group"><label>核心特点（建议 3 项）</label><div class="stack">${features.map((item, index) => `<div class="feature-row"><select class="icon-select" data-feature-icon="${index}" aria-label="核心特点图标 ${index + 1}"><option value="relax" ${item.icon === 'relax' ? 'selected' : ''}>舒</option><option value="body" ${item.icon === 'body' ? 'selected' : ''}>身</option><option value="adjust" ${item.icon === 'adjust' ? 'selected' : ''}>调</option></select><input class="text-input" data-feature-label="${index}" value="${escapeHtml(item.label)}" aria-label="核心特点文字 ${index + 1}"/><span class="field-counter${(String(item.label || '').trim().length < 2 || String(item.label || '').trim().length > 6) ? ' is-warning' : ''}" data-counter-for="${index}">${String(item.label || '').trim().length}/6</span></div>`).join('')}</div></div>`;
 }
 
 function renderClosePromiseEditor(card) {
   const promises = card.data.promises || [];
   return `<div class="field-group"><label>两项核心承诺</label><div class="stack">${promises.map((item, index) => `<div class="feature-row"><span class="locked-swatch" aria-hidden="true">${index + 1}</span><input class="text-input" data-close-label="${index}" value="${escapeHtml(item.label)}" aria-label="承诺标题 ${index + 1}"/></div>`).join('')}</div><div class="field-help">编辑两项核心承诺；“少推销、尊重体感”等服务原则放在项目详情和服务标准中。预约 Dock、Logo 水印和版式保持锁定。</div></div>`;
+}
+
+function renderCompareRowsEditor(card) {
+  const rows = card.data.rows || [];
+  const kinds = COMPARE_ROW_KINDS.map((item) => `<option value="${item.id}">${escapeHtml(item.label)}</option>`).join('');
+  const markup = rows.map((row, index) => `<div class="compare-row-editor"><select class="select-control" data-row-kind="${index}" aria-label="第 ${index + 1} 行类型">${kinds.replace(`value="${row.kind}"`, `value="${row.kind}" selected`)}</select><input class="text-input" data-row-current="${index}" value="${escapeHtml(row.current || '')}" aria-label="左列第 ${index + 1} 行"/><input class="text-input" data-row-other="${index}" value="${escapeHtml(row.other || '')}" aria-label="右列第 ${index + 1} 行"/></div>`).join('');
+  return `<div class="field-group"><label>三行对比内容</label><div class="stack">${markup}</div><div class="field-help">行类型决定中间图标；左右两列等权，不做优劣判断。</div></div>`;
+}
+
+function renderDecorEditor(card) {
+  const slots = getDecorSlots(card.type);
+  if (!slots.length) return '';
+  const assets = propManifest[project.projectId] || [];
+  const rows = slots.map((slot) => {
+    const current = project.decor?.[slot.id] || {};
+    const options = ['<option value="">未配置</option>', ...assets.map((asset) => `<option value="${escapeHtml(asset.src)}" ${asset.src === current.src ? 'selected' : ''}>${escapeHtml(asset.label || asset.id)}</option>`)].join('');
+    const controls = current.src ? `<div class="decor-controls"><label>缩放 <input class="number-input" type="range" min="0.7" max="1.1" step="0.01" value="${current.scale ?? 1}" data-decor-scale="${slot.id}"/></label><label>X <input class="number-input" type="number" min="-24" max="24" step="1" value="${current.offsetX ?? 0}" data-decor-offset-x="${slot.id}"/></label><label>Y <input class="number-input" type="number" min="-24" max="24" step="1" value="${current.offsetY ?? 0}" data-decor-offset-y="${slot.id}"/></label></div>` : '';
+    return `<div class="field-group decor-slot"><label for="decor-${slot.id}">${escapeHtml(slot.label)}</label><select id="decor-${slot.id}" class="select-control" data-decor-src="${slot.id}">${options}</select>${controls}<div class="field-help">${assets.length ? '素材来自 assets/props 清单，只在本卡内渲染。' : '本项目还没有素材，先在 assets/props 里配置。'}</div></div>`;
+  }).join('');
+  return `<div class="panel-intro"><span class="eyebrow">PROJECT PROPS</span><p>每个项目自带 1–3 件道具，按固定素材位叠加，不跨接缝、不遮挡正文。</p></div>${rows}`;
 }
 
 function renderThemePanel() {
@@ -295,8 +393,29 @@ function seamGuideOverlay() {
   return `<g data-seam-guides="true">${guides}</g>`;
 }
 
+function safeAreaOverlay() {
+  if (!showSafeArea) return '';
+  const activeIndex = Math.max(0, project.cards.findIndex((item) => item.id === project.activeCardId));
+  const count = previewMode === 'single' ? 1 : previewMode === 'background' ? 4 : project.cards.length;
+  const startX = previewMode === 'single' ? activeIndex * 1920 : 0;
+  const width = count * 1920;
+  const scale = width / 1920;
+  return `<g data-safe-guide="true"><line x1="${startX}" y1="800" x2="${startX + width}" y2="800" stroke="#533E2E" stroke-width="3" vector-effect="non-scaling-stroke" stroke-dasharray="${12 * scale} ${10 * scale}" opacity="0.62"/><text x="${startX + 24 * scale}" y="${782 - 4 * scale}" fill="#533E2E" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="${22 * scale}" opacity="0.78">正文安全线 Y=800</text></g>`;
+}
+
+function debugSlotOverlay() {
+  if (!DEBUG_SLOTS) return '';
+  const card = activeCard();
+  const slots = getDecorSlots(card.type);
+  if (!slots.length) return '';
+  const index = Math.max(0, project.cards.findIndex((item) => item.id === card.id));
+  const offsetX = index * 1920;
+  const scale = previewMode === 'single' ? 1 : project.cards.length;
+  return slots.map((slot) => `<g data-debug-slot="${slot.id}" transform="translate(${offsetX} 0)"><rect x="${slot.x}" y="${slot.y}" width="${slot.width}" height="${slot.height}" fill="none" stroke="#533E2E" stroke-width="2" vector-effect="non-scaling-stroke" stroke-dasharray="${8 * scale} ${8 * scale}" opacity="0.85"/><text x="${slot.x + 8 * scale}" y="${slot.y + 24 * scale}" fill="#533E2E" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="${20 * scale}">${slot.id}</text></g>`).join('');
+}
+
 function withSeamGuides(svg) {
-  return svg.replace('</svg>', `${seamGuideOverlay()}</svg>`);
+  return svg.replace('</svg>', `${seamGuideOverlay()}${safeAreaOverlay()}${debugSlotOverlay()}</svg>`);
 }
 
 async function renderPreview() {
@@ -327,6 +446,12 @@ async function renderPreview() {
   $('#toggleSeamGuides').setAttribute('aria-pressed', String(showSeamGuides));
   $('#toggleSeamGuides').classList.toggle('is-active', showSeamGuides);
   $('#toggleSeamGuides').textContent = showSeamGuides ? '隐藏接缝参考线' : '显示接缝参考线';
+  const safeButton = $('#toggleSafeArea');
+  if (safeButton) {
+    safeButton.setAttribute('aria-pressed', String(showSafeArea));
+    safeButton.classList.toggle('is-active', showSafeArea);
+    safeButton.textContent = showSafeArea ? '隐藏安全区参考线' : '显示安全区参考线';
+  }
 }
 
 function renderDiagnostics() {
@@ -339,6 +464,16 @@ function renderDiagnostics() {
 function renderCards() {
   $('#cardCountBadge').textContent = `${project.cards.length} / 4`;
   $('#cardList').innerHTML = project.cards.map((card, index) => `<article class="card-item ${card.id === project.activeCardId ? 'is-active' : ''}" data-card-id="${escapeHtml(card.id)}" tabindex="0" aria-label="第 ${index + 1} 张，${escapeHtml(card.title)}"><div class="card-item-head"><button class="card-item-title" data-select-card="${escapeHtml(card.id)}" type="button"><strong>${escapeHtml(card.title)}</strong><span>${escapeHtml(getTemplateLabel(card.type))}</span></button></div><div class="card-item-footer"><label class="card-visible"><input type="checkbox" data-card-visible="${escapeHtml(card.id)}" ${card.visible ? 'checked' : ''}/> 预览显示</label></div></article>`).join('');
+  const actions = $('.card-actions-top');
+  if (actions) {
+    const full = project.cards.length >= 4;
+    actions.hidden = full;
+    const select = $('#newCardType');
+    if (select) {
+      select.disabled = full || project.cards.length < 4;
+      if (!full) select.value = FIXED_CARD_SEQUENCE[project.cards.length];
+    }
+  }
 }
 
 function renderAll() {
@@ -388,9 +523,29 @@ function handlePanelInput(event) {
     commit(false);
   } else if (target.matches('[data-feature-label]')) {
     card.data.features[Number(target.dataset.featureLabel)].label = target.value;
+    const counter = target.closest('.feature-row')?.querySelector('.field-counter');
+    if (counter) {
+      const length = target.value.trim().length;
+      counter.textContent = `${length}/6`;
+      counter.classList.toggle('is-warning', length < 2 || length > 6);
+    }
     commit(false);
   } else if (target.matches('[data-close-label]')) {
     card.data.promises[Number(target.dataset.closeLabel)].label = target.value;
+    commit(false);
+  } else if (target.matches('[data-row-current]')) {
+    card.data.rows[Number(target.dataset.rowCurrent)].current = target.value;
+    commit(false);
+  } else if (target.matches('[data-row-other]')) {
+    card.data.rows[Number(target.dataset.rowOther)].other = target.value;
+    commit(false);
+  } else if (target.matches('[data-decor-scale], [data-decor-offset-x], [data-decor-offset-y]')) {
+    const slotId = target.dataset.decorScale || target.dataset.decorOffsetX || target.dataset.decorOffsetY;
+    const entry = project.decor?.[slotId];
+    if (!entry) return;
+    if (target.dataset.decorScale) entry.scale = Math.min(1.1, Math.max(0.7, Number(target.value)));
+    if (target.dataset.decorOffsetX) entry.offsetX = Math.min(24, Math.max(-24, Math.round(Number(target.value))));
+    if (target.dataset.decorOffsetY) entry.offsetY = Math.min(24, Math.max(-24, Math.round(Number(target.value))));
     commit(false);
   }
 }
@@ -406,6 +561,24 @@ function handlePanelChange(event) {
     commit(true);
   } else if (target.matches('[data-feature-icon]')) {
     card.data.features[Number(target.dataset.featureIcon)].icon = target.value;
+    commit(true);
+  } else if (target.matches('[data-row-kind]')) {
+    card.data.rows[Number(target.dataset.rowKind)].kind = target.value;
+    commit(false);
+  } else if (target.matches('[data-decor-src]')) {
+    const slotId = target.dataset.decorSrc;
+    if (!target.value) {
+      if (project.decor) delete project.decor[slotId];
+    } else {
+      const previous = project.decor?.[slotId] || {};
+      project.decor = project.decor || {};
+      project.decor[slotId] = {
+        src: target.value,
+        scale: previous.scale ?? 1,
+        offsetX: previous.offsetX ?? 0,
+        offsetY: previous.offsetY ?? 0,
+      };
+    }
     commit(true);
   }
 }
@@ -430,6 +603,10 @@ function handlePanelClick(event) {
     const list = target.dataset.removeList.split('.').reduce((value, key) => value[key], card);
     list.splice(Number(target.dataset.index), 1);
     commit(true);
+  } else if (target.matches('[data-swap-compare]')) {
+    swapCompareCard(card);
+    commit(true);
+    notify('已互换左右项目。');
   }
 }
 
@@ -461,6 +638,8 @@ async function importProject(file) {
     imported.projectTitle = projectTitle;
     saveCustomProjects([...getCustomProjects(), { id: projectId, title: projectTitle }]);
     project = imported;
+    undoStack = [];
+    lastSnapshot = null;
     localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
     commit(true);
     notify('项目 JSON 已导入为新的自定义项目。');
@@ -489,6 +668,9 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (event.target.closest('#toggleSeamGuides')) { showSeamGuides = !showSeamGuides; renderPreview(); return; }
+  if (event.target.closest('#toggleSafeArea')) { showSafeArea = !showSafeArea; renderPreview(); return; }
+  if (event.target.closest('#undoProject')) { undoProject(); return; }
+  if (event.target.closest('#copyProject')) { copyCurrentProject(); return; }
   if (event.target.closest('#addCard')) { addCard($('#newCardType').value); return; }
   if (event.target.closest('#resetProject')) { resetCurrentProject(); return; }
   if (event.target.closest('#createBlankProject')) { createNewProject(); return; }
@@ -516,6 +698,12 @@ $('#tabPanel').addEventListener('change', handlePanelChange);
 $('#projectSelector').addEventListener('change', (event) => { switchProject(event.target.value); });
 $('#importJson').addEventListener('change', (event) => { if (event.target.files[0]) importProject(event.target.files[0]); event.target.value = ''; });
 document.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+    if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+    event.preventDefault();
+    undoProject();
+    return;
+  }
   if (previewMode !== 'single' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)) return;
   if (event.key === 'ArrowLeft') { event.preventDefault(); navigateSinglePreview('prev'); }

@@ -1,3 +1,5 @@
+import { normalizeDecor } from './decor.js';
+
 export const CARD_TYPES = [
   { id: 'cover', label: '项目封面' },
   { id: 'audience', label: '适合人群与特点' },
@@ -338,7 +340,7 @@ export function createDefaultCard(type, index = 0) {
 
 export function createDefaultProject() {
   return {
-    version: '3.5.0',
+    version: '3.6.0',
     artDirection: structuredClone(DEFAULT_ART_DIRECTION),
     brand: {
       name: '和一盲人推拿',
@@ -351,6 +353,7 @@ export function createDefaultProject() {
       cardCount: 4,
     },
     theme: structuredClone(DEFAULT_THEME),
+    decor: {},
     material: {
       master: 'assets/material-v3/material-master-v3.json',
       masterId: 'reference-v4-painted',
@@ -400,8 +403,8 @@ export function normalizeProject(input) {
   const base = createDefaultProject();
   const source = input && typeof input === 'object' ? input : {};
   const sourceVersion = String(source.version || '3.4.0');
-  if (sourceVersion !== '3.4.0' && sourceVersion !== '3.5.0') {
-    throw new Error(`不支持的项目版本：${sourceVersion}。请使用 V3.4 或 V3.5 项目。`);
+  if (!['3.4.0', '3.5.0', '3.6.0'].includes(sourceVersion)) {
+    throw new Error(`不支持的项目版本：${sourceVersion}。请使用 V3.4–V3.6 项目。`);
   }
   const sourceReferenceV2 = source.artDirection?.referenceV2 || {};
   const sourceAlignment = sourceReferenceV2.referenceAlignment || {};
@@ -409,10 +412,11 @@ export function normalizeProject(input) {
   const project = {
     ...base,
     ...source,
-    version: '3.5.0',
+    version: '3.6.0',
     brand: { ...base.brand, ...(source.brand || {}) },
     canvas: { ...base.canvas, ...(source.canvas || {}) },
     theme: { ...base.theme, ...(source.theme || {}) },
+    decor: normalizeDecor(source.decor),
     material: {
       ...base.material,
       ...(source.material || {}),

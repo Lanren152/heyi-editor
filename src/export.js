@@ -45,6 +45,10 @@ async function inlineAssetPaths(svg) {
     ['assets/material-v3/panorama-bottom-ribbon-amber-v1.png', 'image/png'],
     ['assets/material-v3/panorama-top-atmosphere-v1.png', 'image/png'],
   ];
+  const decorAssets = [...svg.matchAll(/href="(assets\/props\/[^"]+)"/g)].map((match) => match[1]);
+  for (const path of new Set(decorAssets)) {
+    assets.push([path, path.toLowerCase().endsWith('.webp') ? 'image/webp' : 'image/png']);
+  }
   let output = svg;
   for (const [path, mime] of assets) {
     if (!output.includes(path)) continue;
