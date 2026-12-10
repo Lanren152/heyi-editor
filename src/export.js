@@ -56,7 +56,9 @@ async function inlineAssetPaths(svg) {
       const response = await fetch(path);
       if (!response.ok) throw new Error(`无法读取 ${path}`);
       const encoded = arrayBufferToBase64(await response.arrayBuffer());
-      output = output.replaceAll(path, `data:${mime};base64,${encoded}`);
+      // 只替换 href 里的引用：路径同时写在 data-decor-src 这类属性里，
+      // 全串替换会把整段 base64 复制进属性，SVG 体积白翻一倍。
+      output = output.replaceAll(`href="${path}"`, `href="data:${mime};base64,${encoded}"`);
     } catch (error) {
       throw new Error(`材质资源载入失败：${path}。${error.message}`);
     }

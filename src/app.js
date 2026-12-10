@@ -363,7 +363,7 @@ function renderDecorEditor(card) {
     const controls = current.src ? `<div class="decor-controls"><label>缩放 <input class="number-input" type="range" min="0.7" max="1.1" step="0.01" value="${current.scale ?? 1}" data-decor-scale="${slot.id}"/></label><label>X <input class="number-input" type="number" min="-24" max="24" step="1" value="${current.offsetX ?? 0}" data-decor-offset-x="${slot.id}"/></label><label>Y <input class="number-input" type="number" min="-24" max="24" step="1" value="${current.offsetY ?? 0}" data-decor-offset-y="${slot.id}"/></label></div>` : '';
     return `<div class="field-group decor-slot"><label for="decor-${slot.id}">${escapeHtml(slot.label)}</label><select id="decor-${slot.id}" class="select-control" data-decor-src="${slot.id}">${options}</select>${controls}<div class="field-help">${assets.length ? '素材来自 assets/props 清单，只在本卡内渲染。' : '本项目还没有素材，先在 assets/props 里配置。'}</div></div>`;
   }).join('');
-  return `<div class="panel-intro"><span class="eyebrow">PROJECT PROPS</span><p>每个项目自带 1–3 件道具，按固定素材位叠加，不跨接缝、不遮挡正文。</p></div>${rows}`;
+  return `<div class="panel-intro"><span class="eyebrow">PROJECT PROPS</span><p>每个项目最多两件道具：封面左侧主位、人群页顶位。按固定素材位叠加，不跨接缝、不遮挡正文；封面放了道具，那枚大 Logo 水印会自动让位。</p></div>${rows}`;
 }
 
 function renderThemePanel() {

@@ -123,8 +123,8 @@ export const DEFAULT_ART_DIRECTION = {
       // 浮雕分三档，按字级配偏移：固定像素偏移用在 48px 和 136px 上观感差别很大。
       // highlight* 是压印上缘的受光边（光从左上打来），位移必须够大才看得见——
       // 早期 highlightDx/Dy 只有 -1px、blur 0.8px，被字形吃掉等于没有亮边。
-      titleRelief: { highlightDx: -2, highlightDy: -2, highlightBlur: 1.4, highlightOpacity: 0.85, dx: 5, dy: 7, blur: 5, opacity: 0.32 },
-      audienceTitleRelief: { highlightDx: -2, highlightDy: -2, highlightBlur: 1.2, highlightOpacity: 0.78, dx: 4, dy: 6, blur: 4, opacity: 0.28 },
+      titleRelief: { highlightDx: -2, highlightDy: -2, highlightBlur: 1.4, highlightOpacity: 0.78, dx: 4, dy: 5, blur: 6, opacity: 0.22 },
+      audienceTitleRelief: { highlightDx: -2, highlightDy: -2, highlightBlur: 1.2, highlightOpacity: 0.72, dx: 3, dy: 4, blur: 5, opacity: 0.20 },
       subTextRelief: { highlightDx: -1.5, highlightDy: -1.5, highlightBlur: 1, highlightOpacity: 0.70, dx: 2.5, dy: 3.5, blur: 2.5, opacity: 0.24 },
       durationGroup: { height: 96, radius: 27 },
       // 图三「项目对比」卡的全部版式坐标。固定版式，不做自适应——

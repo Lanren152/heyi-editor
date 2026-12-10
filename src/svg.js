@@ -1,5 +1,5 @@
 import { isLayerVisible } from './layers.js';
-import { renderDecor } from './decor.js';
+import { hasDecor, renderDecor } from './decor.js';
 
 const W = 1920;
 const H = 1080;
@@ -19,8 +19,8 @@ const FALLBACK_ALIGNMENT = {
   cover: { titleWidthRatio: 0.50, lockupScale: 1.18, contentRowY: 438, titleX: 880, contentShiftX: -86, detailBulletOffset: 240, durationOffsetX: -62, titleY: 470, titleSize: 136, titleWeight: 520, titleLetterSpacing: 7, dividerY: 540, detailY: 676, detailSize: 48, detailWeight: 460, detailLetterSpacing: 3 },
   audience: { contentX: 230, leadY: 392, mainY: 560, dividerY: 650, scenarioY: 740, leadSize: 62, mainSize: 128, scenarioSize: 34, leadWeight: 420, mainWeight: 540, leadLetterSpacing: 2, mainLetterSpacing: 5.2, scenarioLetterSpacing: 1.4, dividerWidth: 820, panelWidth: 545, featureTextSize: 46, featureWeight: 500, featureLetterSpacing: 2.2 },
   brandLockup: { x: 56, y: 70, scale: 1.18 },
-  titleRelief: { highlightDx: -2, highlightDy: -2, highlightBlur: 1.4, highlightOpacity: 0.85, dx: 5, dy: 7, blur: 5, opacity: 0.32 },
-  audienceTitleRelief: { highlightDx: -2, highlightDy: -2, highlightBlur: 1.2, highlightOpacity: 0.78, dx: 4, dy: 6, blur: 4, opacity: 0.28 },
+  titleRelief: { highlightDx: -2, highlightDy: -2, highlightBlur: 1.4, highlightOpacity: 0.78, dx: 4, dy: 5, blur: 6, opacity: 0.22 },
+  audienceTitleRelief: { highlightDx: -2, highlightDy: -2, highlightBlur: 1.2, highlightOpacity: 0.72, dx: 3, dy: 4, blur: 5, opacity: 0.20 },
   subTextRelief: { highlightDx: -1.5, highlightDy: -1.5, highlightBlur: 1, highlightOpacity: 0.70, dx: 2.5, dy: 3.5, blur: 2.5, opacity: 0.24 },
   durationGroup: { height: 96, radius: 27 },
   featureIcon: { diameter: 100, strokeWidth: 2 },
@@ -118,12 +118,14 @@ function renderSeriesSlots(project, count) {
   }).join('');
 }
 
-function renderSeriesLogoWatermarkFlow(project, theme, count) {
+function renderSeriesLogoWatermarkFlow(project, theme, count, { hideCover = false } = {}) {
   const atmosphere = topAtmosphere(project);
   const totalW = count * W;
-  const watermarkItems = Object.values(atmosphere.watermarkFlow || {})
-    .filter((item) => item && item.x < totalW)
-    .map((item, index) => `<g data-top-continuity="watermark-flow" data-watermark-flow-index="${index}">${logoImage(project, theme, item.x, item.y, item.size, item.reverse, item.opacity)}</g>`)
+  // 封面左侧一旦放进项目道具，那枚大 Logo 水印会压在道具底下，必须让位。
+  // 只让 cover 这一枚；跨接缝残影（coverToAudience 起）继续保证连续性。
+  const watermarkItems = Object.entries(atmosphere.watermarkFlow || {})
+    .filter(([key, item]) => item && item.x < totalW && !(hideCover && key === 'cover'))
+    .map(([, item], index) => `<g data-top-continuity="watermark-flow" data-watermark-flow-index="${index}">${logoImage(project, theme, item.x, item.y, item.size, item.reverse, item.opacity)}</g>`)
     .join('');
   return `<g data-material-layer="series-logo-watermark-flow" data-continuity-scope="panorama" data-atmosphere-id="${escapeXml(atmosphere.id)}" pointer-events="none">${watermarkItems}</g>`;
 }
@@ -297,7 +299,16 @@ function compareIconPath(kind, x, y, size, stroke, strokeWidth) {
  * - 两块内容完全等权：同尺寸胶囊、同字号、同行数，不做"推荐哪边"的表达。
  * - 行数恒为 3，由 normalizeProject 保证；布局坐标写死在 compare.rows.centers。
  */
-function renderCompare(project, card, theme) {
+// 玻璃背板：把同一张 7680 全景母版按当前卡偏移平移、裁进面板范围，再做高斯模糊。
+// 偏移必须是 -cardIndex*1920：单卡视图的 viewBox 已经按卡裁切，不补偏移会拿到邻卡材质。
+function glassBackdrop(project, cardIndex, rect, radius, ids) {
+  const layers = project.material?.panoramaLayers || [];
+  if (!layers.length) return '';
+  const offsetX = -cardIndex * W;
+  return `<defs><clipPath id="${ids.clip}"><rect x="${rect.x}" y="${rect.y}" width="${rect.width}" height="${rect.height}" rx="${radius}"/></clipPath></defs><g clip-path="url(#${ids.clip})" data-glass-backdrop="${ids.clip}"><g filter="url(#${ids.blur})">${layers.map((href) => `<image href="${escapeXml(href)}" x="${offsetX}" y="0" width="${W * 4}" height="${H}" preserveAspectRatio="none"/>`).join('')}</g></g>`;
+}
+
+function renderCompare(project, card, theme, cardIndex = 0) {
   const alignment = referenceAlignment(project);
   const cfg = alignment.compare || FALLBACK_ALIGNMENT.compare;
   const data = card.data || {};
@@ -310,7 +321,8 @@ function renderCompare(project, card, theme) {
 
   // 面板：半透明暖奶油，外加一圈渐变描边模拟玻璃受光边。
   // 投影与渐变描边都是卡三规范第二节/第四节的要求：上缘与左缘受光更明显，向右下柔和投影。
-  const panelRect = `<rect x="${panel.x}" y="${panel.y}" width="${panel.width}" height="${panel.height}" rx="${panel.radius}" fill="${theme.cream}" fill-opacity="${panel.fillOpacity}" filter="url(#comparePanelShadow)"/>`;
+  const glass = glassBackdrop(project, cardIndex, panel, panel.radius, { clip: 'compareGlassClip', blur: 'compareGlassBlur' });
+  const panelRect = `<rect x="${panel.x}" y="${panel.y}" width="${panel.width}" height="${panel.height}" rx="${panel.radius}" fill="url(#compareGlassFill)" filter="url(#comparePanelShadow)"/>`;
   const panelEdge = panel.edgeWidth
     ? `<rect x="${panel.x}" y="${panel.y}" width="${panel.width}" height="${panel.height}" rx="${panel.radius}" fill="none" stroke="url(#comparePanelEdge)" stroke-width="${panel.edgeWidth}"/>`
     : '';
@@ -376,7 +388,7 @@ function renderCompare(project, card, theme) {
     : '';
 
   const brandAlignment = alignment.brandLockup || FALLBACK_ALIGNMENT.brandLockup;
-  return `<g data-layout="painted-material-v3-compare">${lockup(project, theme, brandAlignment.x, brandAlignment.y, true, brandAlignment.scale)}${panelRect}${panelEdge}${names}${rowMarkup}${foot}</g>`;
+  return `<g data-layout="painted-material-v3-compare">${lockup(project, theme, brandAlignment.x, brandAlignment.y, true, brandAlignment.scale)}${glass}${panelRect}${panelEdge}${names}${rowMarkup}${foot}</g>`;
 }
 
 
@@ -428,8 +440,11 @@ function renderClose(project, card, theme, cardIndex) {
     const arrowX = (group.textRight + dockGroups[index + 1].circleLeft) / 2;
     return `<text data-close-arrow="${index + 1}" x="${arrowX.toFixed(1)}" y="${dockCy + 12}" fill="${theme.midCoffee}" font-family="${TITLE_FONT}" font-size="34px" text-anchor="middle" opacity="0.75">→</text>`;
   }).join('');
+  const dockGlass = isLayerVisible(card, 'closeDock')
+    ? glassBackdrop(project, cardIndex, { x: cfg.dock.x, y: cfg.dock.y, width: cfg.dock.width, height: cfg.dock.height }, cfg.dock.radius, { clip: 'closeDockGlassClip', blur: 'closeDockBlur' })
+    : '';
   const dock = isLayerVisible(card, 'closeDock')
-    ? `<g data-close-dock="booking"><rect x="${cfg.dock.x}" y="${cfg.dock.y}" width="${cfg.dock.width}" height="${cfg.dock.height}" rx="${cfg.dock.radius}" fill="${theme.cream}" fill-opacity="${cfg.dock.opacity}" filter="url(#closeDockShadow)"/><rect x="${cfg.dock.x}" y="${cfg.dock.y}" width="${cfg.dock.width}" height="${cfg.dock.height}" rx="${cfg.dock.radius}" fill="none" stroke="#fffaf0" stroke-opacity="0.78" stroke-width="2"/>${dockGroups.map((group) => group.markup).join('')}${dockArrows}</g>`
+    ? `<g data-close-dock="booking">${dockGlass}<rect x="${cfg.dock.x}" y="${cfg.dock.y}" width="${cfg.dock.width}" height="${cfg.dock.height}" rx="${cfg.dock.radius}" fill="url(#closeDockGlassFill)" filter="url(#closeDockShadow)"/><rect x="${cfg.dock.x}" y="${cfg.dock.y}" width="${cfg.dock.width}" height="${cfg.dock.height}" rx="${cfg.dock.radius}" fill="none" stroke="#fffaf0" stroke-opacity="0.78" stroke-width="2"/>${dockGroups.map((group) => group.markup).join('')}${dockArrows}</g>`
     : '';
   const brandAlignment = alignment.brandLockup || FALLBACK_ALIGNMENT.brandLockup;
   return `<g data-layout="painted-material-v3-close" data-close-variant="slogan-promises-dock">${lockup(project, theme, brandAlignment.x, brandAlignment.y, false, brandAlignment.scale)}${watermark}${slogan}${promiseMarkup}${dock}</g>`;
@@ -469,7 +484,7 @@ function renderPaintedMaterialMaster(project, count) {
 function renderCardContent(project, card, theme, cardIndex = 0) {
   if (card.type === 'cover') return renderCover(project, card, theme);
   if (card.type === 'audience') return renderAudience(project, card, theme);
-  if (card.type === 'compare') return renderCompare(project, card, theme);
+  if (card.type === 'compare') return renderCompare(project, card, theme, cardIndex);
   if (card.type === 'close') return renderClose(project, card, theme, cardIndex);
   return renderPlaceholder(project, card, theme, cardIndex);
 }
@@ -485,6 +500,10 @@ function defs(project, theme) {
     <linearGradient id="comparePanelEdge" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="${theme.gold}" stop-opacity="0.62"/><stop offset="0.5" stop-color="${theme.gold}" stop-opacity="0.34"/><stop offset="1" stop-color="${theme.gold}" stop-opacity="0.14"/></linearGradient>
     <linearGradient id="compareAxisFadeUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${theme.gold}" stop-opacity="0"/><stop offset="1" stop-color="${theme.gold}" stop-opacity="0.36"/></linearGradient>
     <linearGradient id="compareAxisFadeDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${theme.gold}" stop-opacity="0.36"/><stop offset="1" stop-color="${theme.gold}" stop-opacity="0"/></linearGradient>
+    <filter id="compareGlassBlur" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="18"/></filter>
+    <linearGradient id="compareGlassFill" x1="0" y1="0" x2="0.22" y2="1"><stop offset="0" stop-color="${theme.cream}" stop-opacity="0.93"/><stop offset="0.52" stop-color="${theme.cream}" stop-opacity="0.84"/><stop offset="1" stop-color="${theme.cream}" stop-opacity="0.75"/></linearGradient>
+    <filter id="closeDockBlur" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+    <linearGradient id="closeDockGlassFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFCF6" stop-opacity="0.92"/><stop offset="0.55" stop-color="${theme.cream}" stop-opacity="0.85"/><stop offset="1" stop-color="${theme.cream}" stop-opacity="0.77"/></linearGradient>
     <filter id="closeDockShadow" x="-15%" y="-25%" width="130%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="19" flood-color="${theme.coffee}" flood-opacity="0.24"/></filter>
     <filter id="decorContactShadow" x="-40%" y="-160%" width="180%" height="420%"><feGaussianBlur stdDeviation="9"/></filter>
     <filter id="controlShadow" x="-20%" y="-25%" width="140%" height="150%"><feDropShadow dx="4" dy="6" stdDeviation="5" flood-color="${theme.coffee}" flood-opacity="0.16"/></filter>
@@ -506,7 +525,7 @@ function buildScene(project, { countOverride = null, includeContent = true } = {
   }).join('') : '';
   const backgroundVisible = includeContent ? renderableCards.some((card) => isLayerVisible(card, 'texture')) : true;
   const material = backgroundVisible ? renderPaintedMaterialMaster(project, count) : '';
-  const logoWatermarkFlow = backgroundVisible ? renderSeriesLogoWatermarkFlow(project, theme, count) : '';
+  const logoWatermarkFlow = backgroundVisible ? renderSeriesLogoWatermarkFlow(project, theme, count, { hideCover: hasDecor(project, 'cover') }) : '';
   return { cards: renderableCards, count, totalW, theme, content: `${defs(project, theme)}<rect width="${totalW}" height="${H}" fill="${theme.cream}"/>${renderSeriesSlots(project, count)}${material}${logoWatermarkFlow}${cardGroups}` };
 }
 

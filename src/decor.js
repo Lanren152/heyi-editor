@@ -4,19 +4,21 @@ export const DECOR_ASSET_PREFIX = 'assets/props/';
 
 export const DECOR_SLOTS = Object.freeze({
   cover: Object.freeze([
-    Object.freeze({ id: 'cover-right', label: '封面右上道具位', x: 1430, y: 90, width: 370, height: 220 }),
+    Object.freeze({ id: 'cover-main', label: '封面左侧主道具位', x: 120, y: 260, width: 500, height: 520 }),
   ]),
   audience: Object.freeze([
-    Object.freeze({ id: 'audience-left', label: '人群页左上道具位', x: 230, y: 90, width: 470, height: 220 }),
+    Object.freeze({ id: 'audience-top', label: '人群页顶部道具位', x: 820, y: 50, width: 400, height: 270 }),
   ]),
   compare: Object.freeze([]),
-  close: Object.freeze([
-    Object.freeze({ id: 'close-right', label: '承诺页右上道具位', x: 1290, y: 80, width: 470, height: 200 }),
-  ]),
+  close: Object.freeze([]),
 });
 
 export function getDecorSlots(type) {
   return DECOR_SLOTS[type] || [];
+}
+
+export function hasDecor(project, type) {
+  return getDecorSlots(type).some((slot) => Boolean(project.decor?.[slot.id]?.src));
 }
 
 export function getDecorSlot(slotId) {
