@@ -426,7 +426,7 @@ function renderClose(project, card, theme, cardIndex) {
   const dockArrows = dockGroups.slice(0, -1).map((group, index) => {
     // 取「本组文字视觉右边界」到「下一组圆圈左边界」的中点。
     const arrowX = (group.textRight + dockGroups[index + 1].circleLeft) / 2;
-    return `<text data-close-arrow="${index + 1}" x="${arrowX.toFixed(1)}" y="${dockCy + 12}" fill="${theme.gold}" font-family="${TITLE_FONT}" font-size="34px" text-anchor="middle" opacity="0.72">→</text>`;
+    return `<text data-close-arrow="${index + 1}" x="${arrowX.toFixed(1)}" y="${dockCy + 12}" fill="${theme.midCoffee}" font-family="${TITLE_FONT}" font-size="34px" text-anchor="middle" opacity="0.75">→</text>`;
   }).join('');
   const dock = isLayerVisible(card, 'closeDock')
     ? `<g data-close-dock="booking"><rect x="${cfg.dock.x}" y="${cfg.dock.y}" width="${cfg.dock.width}" height="${cfg.dock.height}" rx="${cfg.dock.radius}" fill="${theme.cream}" fill-opacity="${cfg.dock.opacity}" filter="url(#closeDockShadow)"/><rect x="${cfg.dock.x}" y="${cfg.dock.y}" width="${cfg.dock.width}" height="${cfg.dock.height}" rx="${cfg.dock.radius}" fill="none" stroke="#fffaf0" stroke-opacity="0.78" stroke-width="2"/>${dockGroups.map((group) => group.markup).join('')}${dockArrows}</g>`
