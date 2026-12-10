@@ -400,7 +400,11 @@ function safeAreaOverlay() {
   const startX = previewMode === 'single' ? activeIndex * 1920 : 0;
   const width = count * 1920;
   const scale = width / 1920;
-  return `<g data-safe-guide="true"><line x1="${startX}" y1="800" x2="${startX + width}" y2="800" stroke="#533E2E" stroke-width="3" vector-effect="non-scaling-stroke" stroke-dasharray="${12 * scale} ${10 * scale}" opacity="0.62"/><text x="${startX + 24 * scale}" y="${782 - 4 * scale}" fill="#533E2E" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="${22 * scale}" opacity="0.78">正文安全线 Y=800</text></g>`;
+  const labelX = startX + 24 * scale;
+  const labelY = 782 - 4 * scale;
+  const chipWidth = 236 * scale;
+  const chipHeight = 40 * scale;
+  return `<g data-safe-guide="true"><line x1="${startX}" y1="800" x2="${startX + width}" y2="800" stroke="#533E2E" stroke-width="3" vector-effect="non-scaling-stroke" stroke-dasharray="${10 * scale} ${8 * scale}" opacity="0.8"/><rect x="${labelX - 8 * scale}" y="${labelY - 28 * scale}" width="${chipWidth}" height="${chipHeight}" rx="${8 * scale}" fill="#EBD8C3" opacity="0.9"/><text x="${labelX}" y="${labelY}" fill="#533E2E" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="${22 * scale}">正文安全线 Y=800</text></g>`;
 }
 
 function debugSlotOverlay() {
